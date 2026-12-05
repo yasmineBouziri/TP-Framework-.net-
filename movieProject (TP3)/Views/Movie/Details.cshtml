@@ -1,0 +1,119 @@
+﻿@model movieProject.ViewModels.MovieDetailsViewModel
+
+@{
+    ViewData["Title"] = Model.Movie.Name;
+}
+
+<h2>@Model.Movie.Name</h2>
+
+<dl class="row">
+    <dt class="col-sm-2">Genre</dt>
+    <dd class="col-sm-10">@Model.Movie.Genre?.Name</dd>
+</dl>
+
+<hr />
+
+<h4>Avis (@Model.Reviews.Count)</h4>
+
+@if (!Model.Reviews.Any())
+{
+    <p>Aucun avis pour ce film.</p>
+}
+else
+{
+    foreach (var review in Model.Reviews)
+    {
+        <div class="card mb-3">
+            <div class="card-body">
+                <h5 class="card-title">Note : @review.Rating / 5</h5>
+
+                @if (!string.IsNullOrEmpty(review.Comment))
+                {
+                    <p class="card-text">@review.Comment</p>
+                }
+
+                @if (review.Tags.Any())
+                {
+                    <p>
+                        @foreach (var tag in review.Tags)
+                        {
+                            <span class="badge bg-secondary">@tag</span>
+                        }
+                    </p>
+                }
+
+                @if (review.Extra != null && review.Extra.ElementCount > 0)
+                {
+                    <ul class="small text-muted">
+                        @foreach (var element in review.Extra.Elements)
+                        {
+                            <li><strong>@element.Name</strong> : @element.Value</li>
+                        }
+                    </ul>
+                }
+                <div class="mb-2">
+                    <a asp-action="DeleteReview" asp-route-id="@review.Id"
+                    class="btn btn-sm btn-outline-danger">Supprimer cet avis</a>
+                </div>
+                <small class="text-muted">@review.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</small>
+            </div>
+        </div>
+    }
+}
+
+<hr />
+
+<h4>Ajouter un avis</h4>
+
+<form asp-action="AddReview" asp-route-id="@Model.Movie.Id" method="post">
+    <div class="mb-3">
+        <label for="rating" class="form-label">Note (0 à 5)</label>
+        <input type="number" id="rating" name="rating" min="0" max="5" value="5"
+               class="form-control" required />
+    </div>
+
+    <div class="mb-3">
+        <label for="comment" class="form-label">Commentaire</label>
+        <textarea id="comment" name="comment" class="form-control" rows="3"></textarea>
+    </div>
+
+    <div class="mb-3">
+        <label for="tags" class="form-label">Étiquettes (séparées par des virgules)</label>
+        <input type="text" id="tags" name="tags" class="form-control"
+               placeholder="action, culte" />
+    </div>
+
+    <h6>Champs personnalisés (facultatif)</h6>
+    <div id="extra-fields"></div>
+    <button type="button" id="add-field" class="btn btn-outline-secondary btn-sm mb-3">
+        + Ajouter un champ
+    </button>
+
+    <div>
+        <button type="submit" class="btn btn-primary">Publier</button>
+    </div>
+</form>
+
+<hr />
+
+<a asp-action="Index">Retour à la liste</a>
+
+@section Scripts {
+    <script>
+        document.getElementById('add-field').addEventListener('click', function () {
+            var row = document.createElement('div');
+            row.className = 'row g-2 mb-2 extra-row';
+            row.innerHTML =
+                '<div class="col-4"><input type="text" name="extraKeys" class="form-control" placeholder="Nom (ex. spoiler)" maxlength="30" /></div>' +
+                '<div class="col-6"><input type="text" name="extraValues" class="form-control" placeholder="Valeur" maxlength="200" /></div>' +
+                '<div class="col-2"><button type="button" class="btn btn-outline-danger remove-field">X</button></div>';
+            document.getElementById('extra-fields').appendChild(row);
+        });
+
+        document.getElementById('extra-fields').addEventListener('click', function (e) {
+            if (e.target.classList.contains('remove-field')) {
+                e.target.closest('.extra-row').remove();
+            }
+        });
+    </script>
+}
