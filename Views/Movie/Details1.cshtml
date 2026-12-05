@@ -1,0 +1,7 @@
+﻿@model movieProject.ViewModels.MovieCustomerViewModel
+<h2>Customers List of @Model.Movie.Name</h2>
+@foreach (var item in Model.Customer)
+{
+    <li>@item.Name</li>
+}
+
