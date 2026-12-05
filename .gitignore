@@ -10,3 +10,7 @@ obj/
 ## Local configuration and secrets
 appsettings.Development.json
 secrets.json
+
+## Parent-folder files kept local
+/movieProject.zip
+/*.code-workspace
