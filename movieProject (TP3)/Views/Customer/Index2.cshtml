@@ -1,0 +1,39 @@
+@model List<movieProject.ViewModels.CustomerListItemViewModel>
+@{
+    ViewData["Title"] = "Clients";
+}
+
+<h1>Clients</h1>
+
+<p>
+    <a asp-action="Create" class="btn btn-primary">Nouveau client</a>
+</p>
+
+@if (!Model.Any())
+{
+    <div class="alert alert-info">Aucun client enregistré.</div>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Nom</th>
+                <th>Email</th>
+                <th>Abonnement</th>
+                <th>Remise</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var c in Model)
+        {
+            <tr>
+                <td>@c.Name</td>
+                <td>@c.Email</td>
+                <td>@c.MembershipName</td>
+                <td>@c.Discount.ToString("P0")</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}

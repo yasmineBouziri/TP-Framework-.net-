@@ -51,6 +51,11 @@ namespace movieProject.Migrations
                         {
                             Id = 3,
                             Name = "Comédie"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "Science-fiction"
                         });
                 });
 
@@ -76,6 +81,29 @@ namespace movieProject.Migrations
                     b.HasIndex("GenreId");
 
                     b.ToTable("Movies");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            GenreId = 1,
+                            IsAvailable = true,
+                            Name = "Inception"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            GenreId = 1,
+                            IsAvailable = true,
+                            Name = "Gladiator"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            GenreId = 2,
+                            IsAvailable = true,
+                            Name = "Interstellar"
+                        });
                 });
 
             modelBuilder.Entity("movieProject.Models.Movie", b =>

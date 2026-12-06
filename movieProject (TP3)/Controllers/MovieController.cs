@@ -13,37 +13,13 @@ namespace movieProject.Controllers
     {
         private readonly ApplicationDbContext _context;
         private readonly ReviewService _reviews;
+        private readonly RentalService _rentalService;
 
-        public MovieController(ApplicationDbContext context, ReviewService reviews)
+        public MovieController(ApplicationDbContext context, ReviewService reviews, RentalService rentalService)
         {
             _context = context;
             _reviews = reviews;
-        }
-
-        [Route("Index1")]
-        //TP1
-        public IActionResult Index1()
-        {
-            Movie movie = new Movie{
-                Id = 1,
-                Name = "Movie 1" 
-            };
-            List<Movie> movies = new List<Movie>()
-            {
-                new Movie{
-                    Id = 2,
-                    Name = "Movie 2" 
-                },
-                new Movie{
-                    Id = 3,
-                    Name = "Movie 3" 
-                },
-                new Movie{
-                    Id = 4,
-                    Name = "Movie 4" 
-                },  
-            };
-            return View(movies);
+            _rentalService = rentalService;
         }
 
         [Route("")]
@@ -96,11 +72,12 @@ namespace movieProject.Controllers
         {
             if (ModelState.IsValid)
             {
+                movie.IsAvailable = true;
                 _context.Movies.Add(movie);
                 await _context.SaveChangesAsync();
                 return RedirectToAction(nameof(Index));
             }
-            ViewData["GenreId"] = new SelectList(_context.Genres, "Id", "Name");
+            ViewData["GenreId"] = new SelectList(_context.Genres, "Id", "Name", movie.GenreId);
             return View(movie);
         }
 
@@ -141,49 +118,6 @@ namespace movieProject.Controllers
             return View(input);
         }
 
-        [Route("Edit1/{id:int}")]
-        public IActionResult Edit1(int id)
-        {
-            return Content("Test Id: " + id);
-        }
-
-        [Route("movie/released/{year:int:length(4)}/{month:int:range(1,12)?}")]
-        public IActionResult ByRelease(int year, int month)
-        {
-            return Content($"Year: {year}, Month: {month}");
-        }
-
-        //TP1
-        [Route("Details1")]
-        public IActionResult Details1()
-        {
-            var viewModel = new MovieCustomerViewModel();
-            viewModel.Movie = new Movie
-            {
-                Id = 1,
-                Name = "Movie 1"
-            };
-            viewModel.Customer = new List<Customer>
-            {
-                new Customer
-                {
-                    Id = 1,
-                    Name = "Customer 1"
-                },
-                new Customer
-                {
-                    Id = 2,
-                    Name = "Customer 2"
-                },
-                new Customer
-                {
-                    Id = 3,
-                    Name = "Customer 3"
-                }
-            };
-            return View(viewModel);
-        }
-
         [HttpGet]
         [Route("Delete/{id:int}")]
         public async Task<IActionResult> Delete(int id)
@@ -208,11 +142,13 @@ namespace movieProject.Controllers
                 return NotFound();
 
             var reviews = await _reviews.GetByMovieAsync(id);
+            var averageRating = await _reviews.GetAverageRatingAsync(id);
 
             var viewModel = new MovieDetailsViewModel
             {
                 Movie = movie,
-                Reviews = reviews
+                Reviews = reviews,
+                AverageRating = averageRating
             };
 
             return View(viewModel);
@@ -327,6 +263,21 @@ namespace movieProject.Controllers
             return RedirectToAction(nameof(Details), new { id = review.MovieId });
         }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Rent(int movieId, int customerId)
+        {
+            var result = await _rentalService.RentAsync(movieId, customerId);
+
+            if (!result.Success)
+            {
+                TempData["Error"] = result.Message;
+                return RedirectToAction(nameof(Details), new { id = movieId });
+            }
+
+            TempData["Success"] = result.Message;
+            return RedirectToAction(nameof(Details), new { id = movieId });
+        }
 
     }
 }

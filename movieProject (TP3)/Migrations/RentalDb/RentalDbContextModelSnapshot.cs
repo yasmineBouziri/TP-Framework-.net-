@@ -30,12 +30,79 @@ namespace movieProject.Migrations.RentalDb
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("Name")
+                    b.Property<string>("Email")
                         .HasColumnType("longtext");
+
+                    b.Property<int>("MembershipTypeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("MembershipTypeId");
+
                     b.ToTable("Customers");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Email = "amal@example.com",
+                            MembershipTypeId = 2,
+                            Name = "Amal Ben Salah"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Email = "youssef@example.com",
+                            MembershipTypeId = 1,
+                            Name = "Youssef Trabelsi"
+                        });
+                });
+
+            modelBuilder.Entity("movieProject.Models.MembershipType", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DiscountPercent")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("MembershipTypes");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            DiscountPercent = 0,
+                            Name = "Standard"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            DiscountPercent = 10,
+                            Name = "Premium"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            DiscountPercent = 20,
+                            Name = "Gold"
+                        });
                 });
 
             modelBuilder.Entity("movieProject.Models.Rental", b =>
@@ -57,7 +124,36 @@ namespace movieProject.Migrations.RentalDb
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CustomerId");
+
                     b.ToTable("Rentals");
+                });
+
+            modelBuilder.Entity("movieProject.Models.Customer", b =>
+                {
+                    b.HasOne("movieProject.Models.MembershipType", "MembershipType")
+                        .WithMany()
+                        .HasForeignKey("MembershipTypeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("MembershipType");
+                });
+
+            modelBuilder.Entity("movieProject.Models.Rental", b =>
+                {
+                    b.HasOne("movieProject.Models.Customer", "Customer")
+                        .WithMany("Rentals")
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
+                });
+
+            modelBuilder.Entity("movieProject.Models.Customer", b =>
+                {
+                    b.Navigation("Rentals");
                 });
 #pragma warning restore 612, 618
         }

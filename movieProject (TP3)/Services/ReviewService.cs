@@ -32,4 +32,13 @@ public class ReviewService
         var result = await _reviews.DeleteOneAsync(r => r.Id == id);
         return result.DeletedCount > 0;
     }
+    public async Task<double> GetAverageRatingAsync(int movieId)
+    {
+        var reviews = await GetByMovieAsync(movieId);
+
+        if (!reviews.Any())
+            return 0;
+
+        return reviews.Average(r => r.Rating);
+    }
 }

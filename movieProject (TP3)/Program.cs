@@ -6,7 +6,6 @@ using movieProject.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
 builder.Services.AddControllersWithViews();
 builder.Services.Configure<MongoSettings>(builder.Configuration.GetSection("Mongo"));
 
@@ -24,6 +23,7 @@ builder.Services.AddDbContext<RentalDbContext>(options => options.UseMySql(conne
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 builder.Services.AddDbContext<ApplicationDbContext>(options =>options.UseMySql(connectionString, Microsoft.EntityFrameworkCore.ServerVersion.AutoDetect(connectionString)));
 
+builder.Services.AddScoped<RentalService>();
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.

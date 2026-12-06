@@ -11,9 +11,39 @@
     <dd class="col-sm-10">@Model.Movie.Genre?.Name</dd>
 </dl>
 
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger">@TempData["Error"]</div>
+}
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success">@TempData["Success"]</div>
+}
+
+@if (Model.Movie.IsAvailable)
+{
+    <form asp-action="Rent" method="post">
+        @Html.AntiForgeryToken()
+
+        <input type="hidden" name="movieId" value="@Model.Movie.Id" />
+
+        <input type="hidden" name="customerId" value="1" />
+
+        <button type="submit" class="btn btn-success">
+            Louer
+        </button>
+    </form>
+}
+else
+{
+    <p class="text-muted">Ce film n'est actuellement pas disponible.</p>
+}
+
 <hr />
 
 <h4>Avis (@Model.Reviews.Count)</h4>
+<h4>Moyenne : @Model.AverageRating.ToString("0.00") / 5</h4>
 
 @if (!Model.Reviews.Any())
 {

@@ -1,24 +1,77 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.EntityFrameworkCore;
+using movieProject.ViewModels;
 using movieProject.Models;
 
 namespace movieProject.Controllers
 {
     public class CustomerController : Controller
     {
-        public IActionResult CustomerDetails(int id)
+        private readonly RentalDbContext _db;
+
+        public CustomerController(RentalDbContext db)
         {
-            List<Customer> customers = new List<Customer>
+            _db = db;
+        }
+
+        public async Task<IActionResult> Index()
+        {
+            var query = _db.Customers
+                .AsNoTracking()
+                .Include(c => c.MembershipType)
+                .OrderBy(c => c.Name);
+            Console.WriteLine(query.ToQueryString());
+            var customers = await query.ToListAsync();
+            return View(customers);
+        }
+        public async Task<IActionResult> Index2()
+        {
+            var query = _db.Customers
+                .AsNoTracking()
+                .OrderBy(c => c.Name)
+                .Select(c => new CustomerListItemViewModel
+                {
+                    Id             = c.Id,
+                    Name           = c.Name,
+                    Email          = c.Email,
+                    MembershipName = c.MembershipType.Name,
+                    Discount       = c.MembershipType.DiscountPercent
+                });
+
+            Console.WriteLine(query.ToQueryString());
+            var vm = await query.ToListAsync();
+
+            return View(vm);
+        }
+        public IActionResult Create()
+        {
+            LoadMemberships();
+            return View();
+        }
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult Create([Bind("Name,Email,MembershipTypeId")] Customer c)
+        {
+            if (!ModelState.IsValid)
             {
-                new Customer { Id = 1, Name = "Customer 1" },
-                new Customer { Id = 2, Name = "Customer 2" },
-                new Customer { Id = 3, Name = "Customer 3" }
-            };
-            var customer = customers.FirstOrDefault(c => c.Id == id);
-            if (customer == null)
-            {
-                return Content("Customer not found");
+                LoadMemberships();
+                ViewBag.Errors = ModelState.Values
+                    .SelectMany(v => v.Errors)
+                    .Select(e => e.ErrorMessage)
+                    .ToList();
+                return View(c);
             }
-            return Content($"Customer Name: {customer.Name}");
+            _db.Customers.Add(c);
+            _db.SaveChanges();
+            return RedirectToAction(nameof(Index));
+        }
+        private void LoadMemberships()
+        {
+            ViewBag.Memberships = _db.MembershipTypes
+                .AsNoTracking()
+                .Select(m => new SelectListItem { Text = m.Name, Value = m.Id.ToString() })
+                .ToList();
         }
 
     }
