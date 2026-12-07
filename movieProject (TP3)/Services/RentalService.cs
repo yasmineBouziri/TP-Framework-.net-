@@ -1,4 +1,5 @@
 using System;
+using System.Transactions;
 using Microsoft.EntityFrameworkCore;
 using movieProject.Models;
 namespace movieProject.Services;
@@ -16,50 +17,51 @@ public class RentalService
 
     public async Task<(bool Success, string Message)> RentAsync(int movieId, int customerId)
     {
-        var movie = await _appContext.Movies.FirstOrDefaultAsync(m => m.Id == movieId);
-
-        if (movie == null)
-            return (false, "Film introuvable.");
-
-        if (!movie.IsAvailable)
-            return (false, "Ce film n'est pas disponible.");
-
-        var customer = await _rentalContext.Customers.FirstOrDefaultAsync(c => c.Id == customerId);
-
-        if (customer == null)
-            return (false, "Client introuvable.");
-
-        var rental = new Rental
-        {
-            MovieId = movieId,
-            CustomerId = customerId,
-            RentedAt = DateTime.Now
-        };
-
-        _rentalContext.Rentals.Add(rental);
-
         try
         {
-            await _rentalContext.SaveChangesAsync();
+            using (var scope = new TransactionScope(TransactionScopeOption.Required,
+                new TransactionOptions
+                {
+                    IsolationLevel = System.Transactions.IsolationLevel.ReadCommitted
+                },
+                TransactionScopeAsyncFlowOption.Enabled))
+            {
+                var customerExists = await _rentalContext.Customers
+                    .AnyAsync(c => c.Id == customerId);
 
-            movie.IsAvailable = false;
-            await _appContext.SaveChangesAsync();
+                if (!customerExists)
+                    return (false, "Client introuvable.");
+
+                var updatedRows = await _appContext.Movies
+                    .Where(m => m.Id == movieId && m.IsAvailable)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(m => m.IsAvailable, false));
+
+                if (updatedRows == 0)
+                {
+                    var movieExists = await _appContext.Movies.AnyAsync(m => m.Id == movieId);
+
+                    return movieExists? (false, "Ce film n'est pas disponible.") : (false, "Film introuvable.");
+                }
+
+                var rental = new Rental
+                {
+                    MovieId = movieId,
+                    CustomerId = customerId,
+                    RentedAt = DateTime.Now
+                };
+
+                _rentalContext.Rentals.Add(rental);
+
+                await _rentalContext.SaveChangesAsync();
+
+                scope.Complete();
+            }
 
             return (true, "Location effectuée avec succès.");
         }
-        catch
+        catch (Exception)
         {
-            _rentalContext.Rentals.Remove(rental);
-
-            try
-            {
-                await _rentalContext.SaveChangesAsync();
-            }
-            catch
-            {
-            }
-
-            return (false, "Une erreur est survenue pendant la location.");
+            return (false,"La location a échoué. Aucune modification ne doit être conservée.");
         }
     }
 }
