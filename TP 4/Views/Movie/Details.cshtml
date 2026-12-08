@@ -1,0 +1,134 @@
+﻿@using TP.ViewModels
+@model MovieDetailsViewModel
+
+@{
+    ViewData["Title"] = Model.Movie.Name;
+}
+
+<h1>@Model.Movie.Name</h1>
+
+<dl class="row">
+    <dt class="col-sm-2">Genre</dt>
+    <dd class="col-sm-10">@Model.Movie.Genre?.Name</dd>
+
+    <dt class="col-sm-2">Disponible</dt>
+    <dd class="col-sm-10">@(Model.Movie.IsAvailable ? "Oui" : "Non")</dd>
+</dl>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success">@TempData["Success"]</div>
+}
+
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger">@TempData["Error"]</div>
+}
+
+@if (Model.Movie.IsAvailable)
+{
+    <form asp-action="Rent" asp-route-id="@Model.Movie.Id" method="post">
+        <div class="form-group">
+            <label for="customerId">Id du client</label>
+            <input type="number" id="customerId" name="customerId" value="1" class="form-control" />
+        </div>
+        <button type="submit" class="btn btn-primary">Louer</button>
+    </form>
+}
+else
+{
+    <p class="text-muted">Ce film n'est pas disponible.</p>
+}
+
+<hr />
+
+<h3>Avis des clients</h3>
+
+@if (Model.Reviews.Count == 0)
+{
+    <p class="text-muted">Aucun avis pour le moment.</p>
+}
+else
+{
+    <p>
+        Note moyenne : <strong>@Model.AverageRating.ToString("0.0") / 5</strong>
+        (@Model.Reviews.Count avis)
+    </p>
+
+    @foreach (var r in Model.Reviews)
+    {
+        <div class="card mb-2">
+            <div class="card-body">
+                <h6 class="card-title">Note : @r.Rating / 5</h6>
+                <p class="card-text">@r.Comment</p>
+
+                @if (r.Tags.Count > 0)
+                {
+                    <p class="mb-1">
+                        @foreach (var t in r.Tags)
+                        {
+                            <span class="badge bg-secondary">@t</span>
+                        }
+                    </p>
+                }
+
+                @if (r.Spoiler == true)
+                {
+                    <span class="badge bg-danger">Spoiler</span>
+                }
+
+                @if (!string.IsNullOrEmpty(r.Language))
+                {
+                    <span class="badge bg-info text-dark">@r.Language</span>
+                }
+
+                <small class="text-muted d-block">@r.CreatedAt.ToString("dd/MM/yyyy")</small>
+            </div>
+        </div>
+    }
+}
+
+<hr />
+
+<h3>Donner un avis</h3>
+
+@if (TempData["ReviewSuccess"] != null)
+{
+    <div class="alert alert-success">@TempData["ReviewSuccess"]</div>
+}
+
+@if (TempData["ReviewError"] != null)
+{
+    <div class="alert alert-danger">@TempData["ReviewError"]</div>
+}
+
+<form asp-action="AddReview" asp-route-id="@Model.Movie.Id" method="post">
+    <div class="form-group">
+        <label for="Rating">Note (1 à 5)</label>
+        <input type="number" id="Rating" name="Rating" min="1" max="5" value="5" class="form-control" />
+    </div>
+
+    <div class="form-group">
+        <label for="Comment">Commentaire</label>
+        <textarea id="Comment" name="Comment" class="form-control" rows="3"></textarea>
+    </div>
+
+    <div class="form-group">
+        <label for="tags">Étiquettes (séparées par des virgules)</label>
+        <input type="text" id="tags" name="tags" class="form-control" placeholder="action, épique" />
+    </div>
+
+    <div class="form-group">
+        <label for="Language">Langue (facultatif)</label>
+        <input type="text" id="Language" name="Language" class="form-control" />
+    </div>
+
+    <div class="form-check mt-2">
+        <input type="checkbox" id="Spoiler" name="Spoiler" value="true" class="form-check-input" />
+        <label for="Spoiler" class="form-check-label">Contient un spoiler</label>
+    </div>
+
+    <button type="submit" class="btn btn-primary mt-3">Envoyer l'avis</button>
+</form>
+
+<a asp-action="Index" class="btn btn-secondary mt-3">Retour à la liste</a>

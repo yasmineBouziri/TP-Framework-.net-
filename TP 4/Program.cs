@@ -1,0 +1,89 @@
+using Microsoft.EntityFrameworkCore;
+using TP.Models;
+using TP.Services;
+using Microsoft.AspNetCore.Identity;
+
+
+var builder = WebApplication.CreateBuilder(args);
+
+var connectionString2 = builder.Configuration.GetConnectionString("DefaultConnection2");
+builder.Services.AddDbContext<RentalDbContext>(options => options.UseMySql(connectionString2, ServerVersion.AutoDetect(connectionString2)).LogTo(Console.WriteLine, new[] { DbLoggerCategory.Database.Command.Name }, LogLevel.Information));
+
+var connectionString3 = builder.Configuration.GetConnectionString("DefaultConnection3");
+builder.Services.AddDbContext<AppIdentityDbContext>(options => options.UseMySql(connectionString3, ServerVersion.AutoDetect(connectionString3)).LogTo(Console.WriteLine, new[] { DbLoggerCategory.Database.Command.Name }, LogLevel.Information));
+
+
+builder.Services.AddControllersWithViews();
+
+var connectionString=builder.Configuration.GetConnectionString("DefaultConnection");
+
+
+builder.Services.AddDbContext<AppDbContext>(options => options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString)));
+builder.Services.AddScoped<IRentalService, RentalService>();
+builder.Services.Configure<MongoSettings>(builder.Configuration.GetSection("MongoSettings"));
+builder.Services.AddSingleton<ReviewService>();
+
+builder.Services.AddScoped<IGenericRepository<Movie>, GenericRepository<Movie, AppDbContext>>();
+builder.Services.AddScoped<IGenericRepository<Genre>, GenericRepository<Genre, AppDbContext>>();
+
+
+builder.Services.AddScoped<IGenericRepository<Customer>, GenericRepository<Customer, RentalDbContext>>();
+builder.Services.AddScoped<IGenericRepository<Rental>, GenericRepository<Rental, RentalDbContext>>();
+builder.Services.AddScoped<IGenericRepository<MembershipType>, GenericRepository<MembershipType, RentalDbContext>>();
+
+builder.Services.AddScoped<IUnitOfWork<AppDbContext>, UnitOfWork<AppDbContext>>();
+builder.Services.AddScoped<IUnitOfWork<RentalDbContext>, UnitOfWork<RentalDbContext>>();
+
+builder.Services.AddScoped<IMovieRepository, MovieRepository>();
+
+builder.Services.AddSingleton<IReviewRepository, ReviewRepository>();
+builder.Services.AddScoped<IMovieService, MovieService>();
+//builder.Services.AddSingleton<IMovieService, MovieService>();
+
+builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
+        options.SignIn.RequireConfirmedAccount = false)
+    .AddRoles<IdentityRole>()
+    .AddEntityFrameworkStores<AppIdentityDbContext>();
+
+builder.Services.AddRazorPages();
+
+
+builder.Services.Configure<IdentityOptions>(options =>
+{
+    options.Password.RequiredLength = 8;
+    options.Password.RequireDigit = true;
+    options.Password.RequireUppercase = true;
+    options.Password.RequireLowercase = true;
+    options.Password.RequireNonAlphanumeric = false;
+});
+
+
+var app = builder.Build();
+
+
+
+
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Home/Error");
+    
+}
+
+app.UseHttpsRedirection();
+app.UseRouting();
+
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapStaticAssets();
+
+app.MapControllerRoute(
+    name: "default",
+    pattern: "{controller=Home}/{action=Index}/{id?}")
+    .WithStaticAssets();
+
+
+app.MapRazorPages();
+app.Run();
+
