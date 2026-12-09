@@ -1,8 +1,12 @@
 using Microsoft.AspNetCore.Mvc;
 using TP.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 namespace TP.Controllers
 {
+   
+   [Authorize(Roles = "Admin")]
+
     public class GenreController : Controller
     {
         // GET: GenreController

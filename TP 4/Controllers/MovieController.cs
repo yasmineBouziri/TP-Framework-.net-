@@ -4,12 +4,14 @@ using TP.Models;
 using TP.ViewModels;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using TP.Services;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 namespace TP.Controllers
 {
     
     
     
-   
+    
     public class MovieController : Controller
     {
         
@@ -19,15 +21,18 @@ private readonly AppDbContext _context;
 private readonly IRentalService _IRentalService;
 private readonly ReviewService _reviewService;
 private readonly IMovieService _IMovieService;
-public MovieController(AppDbContext context, IRentalService IRentalService, ReviewService reviewService , IMovieService IMovieService )
+private readonly ICustomerAccountService _customerAccount;
+public MovieController(AppDbContext context, IRentalService IRentalService, ReviewService reviewService , IMovieService IMovieService ,ICustomerAccountService customerAccount )
 {
     _context = context;
     _IRentalService = IRentalService;
     _reviewService = reviewService;
     _IMovieService = IMovieService;
+    _customerAccount=customerAccount;
     
 }
 
+[Authorize(Roles = "Admin")]
        public IActionResult Create()
 {
     LoadGenres();
@@ -76,7 +81,7 @@ private void LoadGenres()
 
         }*/
 
-       
+[AllowAnonymous]
 public async Task<IActionResult> Index(string? sortOrder, int page = 1, int pageSize = 5)
 {
 
@@ -106,7 +111,9 @@ public async Task<IActionResult> Index(string? sortOrder, int page = 1, int page
         }
        */
 
-        [HttpPost]
+
+[Authorize(Roles = "Admin")]
+ [HttpPost]
 [ValidateAntiForgeryToken]
 public async Task<IActionResult> Create([Bind("Name,GenreId")] Movie movie)
 {
@@ -126,9 +133,16 @@ public async Task<IActionResult> Create([Bind("Name,GenreId")] Movie movie)
 
 [HttpPost]
 [ValidateAntiForgeryToken]
-public async Task<IActionResult> Rent(int id, int customerId)
+public async Task<IActionResult> Rent(int id)
 {
-    var result = await _IRentalService.RentAsync(id, customerId);
+    var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+    var customerId = await _customerAccount.EnsureCustomerAsync(userId);
+    if (customerId == null)
+    {
+     TempData["Error"] = "Impossible de trouver votre compte client.";
+     return RedirectToAction(nameof(Index));
+    }
+    var result = await _IRentalService.RentAsync(id, customerId.Value);
 
     if (result.Success)
         TempData["Success"] = "Location enregistrée.";
@@ -139,6 +153,7 @@ public async Task<IActionResult> Rent(int id, int customerId)
 }
 [HttpGet]
 
+[Authorize(Roles = "Admin")]
 public async Task<IActionResult> Edit(int id)
 {
     var movie = await _context.Movies.FindAsync(id);
@@ -150,6 +165,7 @@ public async Task<IActionResult> Edit(int id)
 }
 
     [HttpPost]
+    [Authorize(Roles = "Admin")]
 //[Route("Edit/{id:int}")]
 [ValidateAntiForgeryToken]
 public async Task<IActionResult> Edit(int id, [Bind("Id,Name,GenreId")] Movie input)
@@ -175,6 +191,7 @@ public async Task<IActionResult> Edit(int id, [Bind("Id,Name,GenreId")] Movie in
 }
 
 [HttpGet]
+[Authorize(Roles = "Admin")]
 //[Route("Delete/{id:int}")]
 public async Task<IActionResult> Delete(int id)
 {
@@ -190,6 +207,7 @@ public async Task<IActionResult> Delete(int id)
 }
 
 [HttpPost]
+[Authorize(Roles = "Admin")]
 [ActionName("Delete")]
 //[Route("Delete/{id:int}")]
 [ValidateAntiForgeryToken]
@@ -205,6 +223,8 @@ public async Task<IActionResult> DeleteConfirmed(int id)
 
     return RedirectToAction(nameof(Index));
 }
+
+[AllowAnonymous]
     public async Task<IActionResult> Details(int? id)
 {
     if (id == null)
@@ -229,8 +249,9 @@ public async Task<IActionResult> DeleteConfirmed(int id)
     return View(vm);
 }
    
-   [HttpPost]
+[HttpPost]
 [ValidateAntiForgeryToken]
+[Authorize]
 public async Task<IActionResult> AddReview(
     int id,
     [Bind("Rating,Comment,Spoiler,Language")] Review review,
