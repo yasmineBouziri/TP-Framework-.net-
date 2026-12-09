@@ -1,10 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using TP.Models;
 using TP.ViewModels;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using TP.Services;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 namespace TP.Controllers
 {
@@ -17,32 +15,25 @@ namespace TP.Controllers
         
         
         
-private readonly AppDbContext _context;
-private readonly IRentalService _IRentalService;
 private readonly ReviewService _reviewService;
 private readonly IMovieService _IMovieService;
-private readonly ICustomerAccountService _customerAccount;
-public MovieController(AppDbContext context, IRentalService IRentalService, ReviewService reviewService , IMovieService IMovieService ,ICustomerAccountService customerAccount )
+public MovieController(ReviewService reviewService, IMovieService IMovieService)
 {
-    _context = context;
-    _IRentalService = IRentalService;
     _reviewService = reviewService;
     _IMovieService = IMovieService;
-    _customerAccount=customerAccount;
-    
 }
 
 [Authorize(Roles = "Admin")]
-       public IActionResult Create()
+[ActionName("Create")]
+public async Task<IActionResult> create()
 {
-    LoadGenres();
+    await LoadGenres();
     return View();
 }
 
-private void LoadGenres()
+private async Task LoadGenres()
 {
-    ViewBag.Genres = _context.Genres
-        .AsNoTracking()
+    ViewBag.Genres = (await _IMovieService.GetGenresAsync())
         .Select(g => new SelectListItem
         {
             Text = g.Name,
@@ -119,48 +110,24 @@ public async Task<IActionResult> Create([Bind("Name,GenreId")] Movie movie)
 {
     if (!ModelState.IsValid)
     {
-        LoadGenres();
+        await LoadGenres();
         return View(movie);
     }
 
-    movie.IsAvailable = true;
-
-    _context.Movies.Add(movie);
-    await _context.SaveChangesAsync();
+    await _IMovieService.CreateAsync(movie);
     return RedirectToAction(nameof(Index));
 }
 
-
-[HttpPost]
-[ValidateAntiForgeryToken]
-public async Task<IActionResult> Rent(int id)
-{
-    var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-    var customerId = await _customerAccount.EnsureCustomerAsync(userId);
-    if (customerId == null)
-    {
-     TempData["Error"] = "Impossible de trouver votre compte client.";
-     return RedirectToAction(nameof(Index));
-    }
-    var result = await _IRentalService.RentAsync(id, customerId.Value);
-
-    if (result.Success)
-        TempData["Success"] = "Location enregistrée.";
-    else
-        TempData["Error"] = result.Error;
-
-    return RedirectToAction(nameof(Details), new { id });
-}
 [HttpGet]
 
 [Authorize(Roles = "Admin")]
 public async Task<IActionResult> Edit(int id)
 {
-    var movie = await _context.Movies.FindAsync(id);
+    var movie = await _IMovieService.GetByIdAsync(id);
     if (movie == null)
         return NotFound();
 
-    ViewData["GenreId"] = new SelectList(_context.Genres, "Id", "Name", movie.GenreId);
+    ViewData["GenreId"] = new SelectList(await _IMovieService.GetGenresAsync(), "Id", "Name", movie.GenreId);
     return View(movie);
 }
 
@@ -173,20 +140,14 @@ public async Task<IActionResult> Edit(int id, [Bind("Id,Name,GenreId")] Movie in
     if (id != input.Id)
         return BadRequest();
 
-    var movie = await _context.Movies.FindAsync(id);
-    if (movie == null)
-        return NotFound();
-
     if (ModelState.IsValid)
     {
-        movie.Name = input.Name;
-        movie.GenreId = input.GenreId;
-
-        await _context.SaveChangesAsync();
+        if (!await _IMovieService.UpdateAsync(id, input))
+            return NotFound();
         return RedirectToAction(nameof(Index));
     }
 
-    ViewData["GenreId"] = new SelectList(_context.Genres, "Id", "Name", input.GenreId);
+    ViewData["GenreId"] = new SelectList(await _IMovieService.GetGenresAsync(), "Id", "Name", input.GenreId);
     return View(input);
 }
 
@@ -195,10 +156,7 @@ public async Task<IActionResult> Edit(int id, [Bind("Id,Name,GenreId")] Movie in
 //[Route("Delete/{id:int}")]
 public async Task<IActionResult> Delete(int id)
 {
-    var movie = await _context.Movies
-        .Include(m => m.Genre)
-        .AsNoTracking()
-        .FirstOrDefaultAsync(m => m.Id == id);
+    var movie = await _IMovieService.GetByIdAsync(id);
 
     if (movie == null)
         return NotFound();
@@ -213,13 +171,8 @@ public async Task<IActionResult> Delete(int id)
 [ValidateAntiForgeryToken]
 public async Task<IActionResult> DeleteConfirmed(int id)
 {
-    var movie = await _context.Movies.FindAsync(id);
-
-    if (movie != null)
-    {
-        _context.Movies.Remove(movie);
-        await _context.SaveChangesAsync();
-    }
+    if (!await _IMovieService.DeleteAsync(id))
+        return NotFound();
 
     return RedirectToAction(nameof(Index));
 }
@@ -230,10 +183,7 @@ public async Task<IActionResult> DeleteConfirmed(int id)
     if (id == null)
         return NotFound();
 
-    var movie = await _context.Movies
-        .AsNoTracking()
-        .Include(m => m.Genre)
-        .FirstOrDefaultAsync(m => m.Id == id);
+    var movie = await _IMovieService.GetByIdAsync(id.Value);
 
     if (movie == null)
         return NotFound();
@@ -258,7 +208,7 @@ public async Task<IActionResult> AddReview(
     string? tags)
 {
    
-    var movieExists = await _context.Movies.AnyAsync(m => m.Id == id);
+    var movieExists = await _IMovieService.ExistsAsync(id);
     if (!movieExists)
         return NotFound();
 

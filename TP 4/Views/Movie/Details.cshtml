@@ -27,13 +27,16 @@
 
 @if (Model.Movie.IsAvailable)
 {
-    <form asp-action="Rent" asp-route-id="@Model.Movie.Id" method="post">
-        <div class="form-group">
-            <label for="customerId">Id du client</label>
-            <input type="number" id="customerId" name="customerId" value="1" class="form-control" />
-        </div>
-        <button type="submit" class="btn btn-primary">Louer</button>
-    </form>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <form asp-controller="Rental" asp-action="Louer" asp-route-movieId="@Model.Movie.Id" method="post">
+            <button type="submit" class="btn btn-primary">Louer</button>
+        </form>
+    }
+    else
+    {
+        <p class="text-muted">Connectez-vous pour louer ce film.</p>
+    }
 }
 else
 {
@@ -90,8 +93,6 @@ else
 
 <hr />
 
-<h3>Donner un avis</h3>
-
 @if (TempData["ReviewSuccess"] != null)
 {
     <div class="alert alert-success">@TempData["ReviewSuccess"]</div>
@@ -102,33 +103,42 @@ else
     <div class="alert alert-danger">@TempData["ReviewError"]</div>
 }
 
-<form asp-action="AddReview" asp-route-id="@Model.Movie.Id" method="post">
-    <div class="form-group">
-        <label for="Rating">Note (1 à 5)</label>
-        <input type="number" id="Rating" name="Rating" min="1" max="5" value="5" class="form-control" />
-    </div>
+@if (User.Identity?.IsAuthenticated == true)
+{
+    <h3>Donner un avis</h3>
 
-    <div class="form-group">
-        <label for="Comment">Commentaire</label>
-        <textarea id="Comment" name="Comment" class="form-control" rows="3"></textarea>
-    </div>
+    <form asp-action="AddReview" asp-route-id="@Model.Movie.Id" method="post">
+        <div class="form-group">
+            <label for="Rating">Note (1 à 5)</label>
+            <input type="number" id="Rating" name="Rating" min="1" max="5" value="5" class="form-control" />
+        </div>
 
-    <div class="form-group">
-        <label for="tags">Étiquettes (séparées par des virgules)</label>
-        <input type="text" id="tags" name="tags" class="form-control" placeholder="action, épique" />
-    </div>
+        <div class="form-group">
+            <label for="Comment">Commentaire</label>
+            <textarea id="Comment" name="Comment" class="form-control" rows="3"></textarea>
+        </div>
 
-    <div class="form-group">
-        <label for="Language">Langue (facultatif)</label>
-        <input type="text" id="Language" name="Language" class="form-control" />
-    </div>
+        <div class="form-group">
+            <label for="tags">Étiquettes (séparées par des virgules)</label>
+            <input type="text" id="tags" name="tags" class="form-control" placeholder="action, épique" />
+        </div>
 
-    <div class="form-check mt-2">
-        <input type="checkbox" id="Spoiler" name="Spoiler" value="true" class="form-check-input" />
-        <label for="Spoiler" class="form-check-label">Contient un spoiler</label>
-    </div>
+        <div class="form-group">
+            <label for="Language">Langue (facultatif)</label>
+            <input type="text" id="Language" name="Language" class="form-control" />
+        </div>
 
-    <button type="submit" class="btn btn-primary mt-3">Envoyer l'avis</button>
-</form>
+        <div class="form-check mt-2">
+            <input type="checkbox" id="Spoiler" name="Spoiler" value="true" class="form-check-input" />
+            <label for="Spoiler" class="form-check-label">Contient un spoiler</label>
+        </div>
+
+        <button type="submit" class="btn btn-primary mt-3">Envoyer l'avis</button>
+    </form>
+}
+else
+{
+    <p class="text-muted">Vous devez être connecté pour donner un avis.</p>
+}
 
 <a asp-action="Index" class="btn btn-secondary mt-3">Retour à la liste</a>

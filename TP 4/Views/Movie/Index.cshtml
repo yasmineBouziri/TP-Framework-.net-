@@ -29,7 +29,7 @@
                 @Html.DisplayFor(modelItem => item.Name)
             </td>
             <td>
-                @Html.DisplayFor(modelItem => item.Genre.Name)
+                @item.Genre?.Name
             </td>
             <td>
                 @if (User.IsInRole("Admin"))

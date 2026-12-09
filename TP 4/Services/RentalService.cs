@@ -3,64 +3,70 @@ using TP.Models;
 
 public class RentalService : IRentalService
 {
-    private readonly AppDbContext _catalog;
-private readonly RentalDbContext _rental;
-private readonly IGenericRepository<Rental> _rentals;
-private readonly IMovieRepository _movies;
+    private readonly IGenericRepository<Rental> _rentals;
+    private readonly IGenericRepository<Customer> _customers;
+    private readonly IMovieRepository _movies;
+    private readonly IUnitOfWork<AppDbContext> _catalogUnitOfWork;
+    private readonly IUnitOfWork<RentalDbContext> _rentalUnitOfWork;
 
-public RentalService(AppDbContext catalog, RentalDbContext rental,
-    IGenericRepository<Rental> rentals, IMovieRepository movies)
-{
-    _catalog = catalog;
-    _rental = rental;
-    _rentals = rentals;
-    _movies = movies;
-}
+    public RentalService(
+        IGenericRepository<Rental> rentals,
+        IGenericRepository<Customer> customers,
+        IMovieRepository movies,
+        IUnitOfWork<AppDbContext> catalogUnitOfWork,
+        IUnitOfWork<RentalDbContext> rentalUnitOfWork)
+    {
+        _rentals = rentals;
+        _customers = customers;
+        _movies = movies;
+        _catalogUnitOfWork = catalogUnitOfWork;
+        _rentalUnitOfWork = rentalUnitOfWork;
+    }
+
     public async Task<(bool Success, string? Error)> RentAsync(int movieId, int customerId)
-{
-    var movie = await _catalog.Movies.FirstOrDefaultAsync(m => m.Id == movieId);
-    if (movie == null)
-        return (false, "Film introuvable.");
-
-    if (!movie.IsAvailable)
-        return (false, "Ce film n'est pas disponible.");
-
-    var customerExists = await _rental.Customers.AnyAsync(c => c.Id == customerId);
-    if (!customerExists)
-        return (false, "Client introuvable.");
-
-
-    movie.IsAvailable = false;
-    await _catalog.SaveChangesAsync();
-
-    try
     {
-        _rental.Rentals.Add(new Rental
-        {
-            MovieId = movieId,
-            CustomerId = customerId,
-            RentedAt = DateTime.UtcNow
-        });
-        await _rental.SaveChangesAsync();
-    }
-    catch (Exception)
-    {
+        var movie = await _movies.Query().FirstOrDefaultAsync(m => m.Id == movieId);
+        if (movie == null)
+            return (false, "Film introuvable.");
+
+        if (!movie.IsAvailable)
+            return (false, "Ce film n'est pas disponible.");
+
+        var customerExists = await _customers.Query().AnyAsync(c => c.Id == customerId);
+        if (!customerExists)
+            return (false, "Client introuvable.");
         
-    try
-    {
+        //await Task.Delay(8000);
+
         movie.IsAvailable = false;
-        await _catalog.SaveChangesAsync();
-    }
-    catch (DbUpdateConcurrencyException)
-    {
-        return (false, "Ce film vient d'être loué par un autre client.");
-    }
+        try
+        {
+            await _catalogUnitOfWork.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return (false, "Ce film vient d'être loué par un autre client.");
+        }
 
-        return (false, "La location a échoué. Réessayez.");
-    }
+        try
+        {
+            await _rentals.AddAsync(new Rental
+            {
+                MovieId = movieId,
+                CustomerId = customerId,
+                RentedAt = DateTime.UtcNow
+            });
+            await _rentalUnitOfWork.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            movie.IsAvailable = true;
+            await _catalogUnitOfWork.SaveChangesAsync();
+            return (false, "La location a échoué. Réessayez.");
+        }
 
-    return (true, null);
-}
+        return (true, null);
+    }
     public async Task<List<Rental>> GetLastRentalsAsync(int customerId, int n)
     {
         return await _rentals.Query()
@@ -72,17 +78,16 @@ public RentalService(AppDbContext catalog, RentalDbContext rental,
 
         public async Task<double> GetAverageRentalsPerCustomerAsync()
     {
-        
+            var customerCount = await _customers.Query().CountAsync();
+            if (customerCount == 0)
+                return 0;
+
         var counts = await _rentals.Query()
             .GroupBy(r => r.CustomerId)
             .Select(g => g.Count())
             .ToListAsync();
 
-       
-        if (counts.Count == 0)
-            return 0;
-
-        return counts.Average();
+            return (double)counts.Sum() / customerCount;
     }
 
         public async Task<List<MovieRentalCountVm>> GetMostRentedMoviesAsync(int top)
@@ -130,7 +135,6 @@ public RentalService(AppDbContext catalog, RentalDbContext rental,
 
         public async Task<List<RentalHistoryItemVm>> GetRentalHistoryAsync(int customerId)
     {
-       
         var rentals = await _rentals.Query()
             .Where(r => r.CustomerId == customerId)
             .OrderByDescending(r => r.RentedAt)
@@ -141,13 +145,33 @@ public RentalService(AppDbContext catalog, RentalDbContext rental,
             .Where(m => movieIds.Contains(m.Id))
             .ToDictionaryAsync(m => m.Id, m => m.Name);
 
-
         return rentals
             .Select(r => new RentalHistoryItemVm
             {
+                RentalId = r.Id,
                 MovieTitle = movieNames.TryGetValue(r.MovieId, out var name) ? name : "(film supprimé)",
                 RentedAt = r.RentedAt
             })
             .ToList();
+    }
+
+    public async Task<RentalHistoryItemVm?> GetRentalDetailsAsync(int rentalId, int customerId)
+    {
+        var rental = await _rentals.Query()
+            .FirstOrDefaultAsync(r => r.Id == rentalId && r.CustomerId == customerId);
+        if (rental == null)
+            return null;
+
+        var movie = await _movies.Query()
+            .Where(m => m.Id == rental.MovieId)
+            .Select(m => m.Name)
+            .FirstOrDefaultAsync();
+
+        return new RentalHistoryItemVm
+        {
+            RentalId = rental.Id,
+            MovieTitle = movie ?? "(film supprimé)",
+            RentedAt = rental.RentedAt
+        };
     }
 }

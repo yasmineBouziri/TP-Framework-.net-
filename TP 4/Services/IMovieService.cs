@@ -1,6 +1,12 @@
 using TP.Models;
 public interface IMovieService
 {
+    Task<List<Genre>> GetGenresAsync();
+    Task<Movie?> GetByIdAsync(int id);
+    Task<bool> ExistsAsync(int id);
+    Task CreateAsync(Movie movie);
+    Task<bool> UpdateAsync(int id, Movie input);
+    Task<bool> DeleteAsync(int id);
     Task<List<Movie>> GetByGenreNameAsync(string genreName);
     Task<List<Movie>> GetAllOrderedAsync();
     Task<List<Movie>> GetByGenreIdAsync(int genreId);

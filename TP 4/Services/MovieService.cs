@@ -5,11 +5,61 @@ public class MovieService : IMovieService
 {
     private readonly IMovieRepository _movies;
     private readonly IGenericRepository<Genre> _genres;
+    private readonly IUnitOfWork<AppDbContext> _unitOfWork;
 
-    public MovieService(IMovieRepository movies, IGenericRepository<Genre> genres)
+    public MovieService(IMovieRepository movies, IGenericRepository<Genre> genres, IUnitOfWork<AppDbContext> unitOfWork)
     {
      _movies = movies;
      _genres = genres;
+     _unitOfWork = unitOfWork;
+    }
+
+    public async Task<List<Genre>> GetGenresAsync()
+    {
+        return (await _genres.GetAllAsync()).ToList();
+    }
+
+    public async Task<Movie?> GetByIdAsync(int id)
+    {
+        return await _movies.Query()
+            .Include(m => m.Genre)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(m => m.Id == id);
+    }
+
+    public Task<bool> ExistsAsync(int id)
+    {
+        return _movies.Query().AnyAsync(m => m.Id == id);
+    }
+
+    public async Task CreateAsync(Movie movie)
+    {
+        movie.IsAvailable = true;
+        await _movies.AddAsync(movie);
+        await _unitOfWork.SaveChangesAsync();
+    }
+
+    public async Task<bool> UpdateAsync(int id, Movie input)
+    {
+        var movie = await _movies.Query().FirstOrDefaultAsync(m => m.Id == id);
+        if (movie == null)
+            return false;
+
+        movie.Name = input.Name;
+        movie.GenreId = input.GenreId;
+        await _unitOfWork.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<bool> DeleteAsync(int id)
+    {
+        var movie = await _movies.Query().FirstOrDefaultAsync(m => m.Id == id);
+        if (movie == null)
+            return false;
+
+        _movies.Remove(movie);
+        await _unitOfWork.SaveChangesAsync();
+        return true;
     }
 
     public async Task<List<Movie>> GetByGenreNameAsync(string genreName)
@@ -41,10 +91,17 @@ public class MovieService : IMovieService
 
          public async Task<List<Movie>> GetAvailableByGenreAsync(int genreId, int page, int pageSize)
     {
+        if (page < 1)
+            page = 1;
+        if (pageSize < 1)
+            pageSize = 5;
+
         return await _movies.Query()
             .Include(m => m.Genre)
-            .Where(m => m.GenreId == genreId && m.IsAvailable)
+            .Where(m => m.GenreId == genreId)
+            .Where(m => m.IsAvailable)
             .OrderBy(m => m.Name)
+            .ThenBy(m => m.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();
@@ -96,7 +153,7 @@ public class MovieService : IMovieService
             .Select(m => new MovieListItemVm
             {
                 Name = m.Name,
-                GenreName = m.Genre!.Name,
+                GenreName = m.Genre == null ? "" : m.Genre.Name ?? "",
                 IsAvailable = m.IsAvailable
             })
             .ToListAsync();
@@ -117,7 +174,7 @@ public class MovieService : IMovieService
         return genres
             .Select(genre => new GenreCountVm
             {
-                GenreName = genre.Name,
+                GenreName = genre.Name ?? "",
                 MovieCount = counts.FirstOrDefault(c => c.GenreId == genre.Id)?.Count ?? 0
             })
             .OrderByDescending(x => x.MovieCount)
@@ -154,9 +211,7 @@ public class MovieService : IMovieService
         public async Task<bool> CanDeleteGenreAsync(int genreId)
     {
        
-        var hasMovies = await _movies.Query().AnyAsync(m => m.GenreId == genreId);
-
-        return !hasMovies;
+        return !await _movies.Query().AnyAsync(m => m.GenreId == genreId);
     }
 
         public string GetAvailableByGenreSql(int genreId, int page, int pageSize)

@@ -1,79 +1,56 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-
 using Microsoft.AspNetCore.Mvc.Rendering;
-using Microsoft.EntityFrameworkCore;
 using TP.Models;
 
+[Authorize(Roles = "Admin")]
 public class CustomerController : Controller
 {
-    private readonly RentalDbContext _db;
+    private readonly ICustomerService _customerService;
 
-    public CustomerController(RentalDbContext db)
+    public CustomerController(ICustomerService customerService)
     {
-        _db = db;
+        _customerService = customerService;
     }
+
     public async Task<IActionResult> Index()
-{
-    var customers = await _db.Customers
-        .AsNoTracking()
-        .Include(c => c.MembershipType)
-        .OrderBy(c => c.Name)
-        .ToListAsync();
-     
-    return View(customers);
-}
-
-public async Task<IActionResult> IndexSelect()
-{
-    var customers = await _db.Customers
-        .OrderBy(c => c.Name)
-        .Select(c => new CustomerListItemViewModel
-        {
-            Name = c.Name,
-            Email = c.Email,
-            MembershipName = c.MembershipType!.Name,
-            DiscountPercent = c.MembershipType!.DiscountPercent
-        })
-        .ToListAsync();
-
-    return View(customers);
-}
-
-public IActionResult Create()
-{
-    LoadMemberships();
-    return View();
-}
-
-private void LoadMemberships()
-{
-    ViewBag.Memberships = _db.MembershipTypes
-        .AsNoTracking()
-        .Select(m => new SelectListItem
-        {
-            Text = m.Name,
-            Value = m.Id.ToString()
-        })
-        .ToList();
-}
-[HttpPost]
-[ValidateAntiForgeryToken]
-public IActionResult Create(Customer c)
-{
-    if (!ModelState.IsValid)
     {
-        LoadMemberships();
-
-        ViewBag.Errors = ModelState.Values
-            .SelectMany(v => v.Errors)
-            .Select(e => e.ErrorMessage)
-            .ToList();
-
-        return View(c);
+        return View(await _customerService.GetAllAsync());
     }
 
-    _db.Customers.Add(c);
-    _db.SaveChanges();
-    return RedirectToAction(nameof(Index));
-}
+    public async Task<IActionResult> IndexSelect()
+    {
+        return View(await _customerService.GetListItemsAsync());
+    }
+
+    public async Task<IActionResult> Create()
+    {
+        await LoadMemberships();
+        return View();
+    }
+
+    private async Task LoadMemberships()
+    {
+        ViewBag.Memberships = new SelectList(await _customerService.GetMembershipTypesAsync(), "Id", "Name");
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create(Customer c)
+    {
+        if (!ModelState.IsValid)
+        {
+            await LoadMemberships();
+
+            ViewBag.Errors = ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(e => e.ErrorMessage)
+                .ToList();
+
+            return View(c);
+        }
+
+        await _customerService.CreateAsync(c);
+        return RedirectToAction(nameof(Index));
+    }
 }

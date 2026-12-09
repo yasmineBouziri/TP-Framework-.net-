@@ -1,31 +1,18 @@
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using TP.Models;
-using TP.ViewModels;
 
 [Authorize(Roles = "Admin")]
 public class UserManagementController : Controller
 {
-    private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IUserManagementService _userManagementService;
 
-    public UserManagementController(UserManager<ApplicationUser> userManager)
+    public UserManagementController(IUserManagementService userManagementService)
     {
-        _userManager = userManager;
+        _userManagementService = userManagementService;
     }
 
     public async Task<IActionResult> Index()
     {
-        var users = await _userManager.Users
-            .OrderBy(u => u.Email)
-            .Select(u => new UserListItemVm
-            {
-                Email = u.Email ?? "",
-                City = u.City ?? ""
-            })
-            .ToListAsync();
-
-        return View(users);
+        return View(await _userManagementService.GetUsersAsync());
     }
 }

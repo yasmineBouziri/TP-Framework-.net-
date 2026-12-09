@@ -35,6 +35,9 @@ builder.Services.AddScoped<IUnitOfWork<AppDbContext>, UnitOfWork<AppDbContext>>(
 builder.Services.AddScoped<IUnitOfWork<RentalDbContext>, UnitOfWork<RentalDbContext>>();
 
 builder.Services.AddScoped<IMovieRepository, MovieRepository>();
+builder.Services.AddScoped<IGenreService, GenreService>();
+builder.Services.AddScoped<ICustomerService, CustomerService>();
+builder.Services.AddScoped<IUserManagementService, UserManagementService>();
 
 builder.Services.AddSingleton<IReviewRepository, ReviewRepository>();
 builder.Services.AddScoped<IMovieService, MovieService>();
@@ -67,26 +70,50 @@ using (var scope = app.Services.CreateScope())
     foreach (var role in new[] { "Admin", "Customer" })
     {
         if (!await roleManager.RoleExistsAsync(role))
-            await roleManager.CreateAsync(new IdentityRole(role));
+        {
+            var result = await roleManager.CreateAsync(new IdentityRole(role));
+            if (!result.Succeeded)
+                throw new InvalidOperationException($"Failed to create the {role} role: {string.Join(", ", result.Errors.Select(error => error.Description))}");
+        }
     }
 
     var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
     var adminEmail = app.Configuration["AdminSeed:Email"];
     var adminPassword = app.Configuration["AdminSeed:Password"];
 
-    if (!string.IsNullOrEmpty(adminEmail) && !string.IsNullOrEmpty(adminPassword)
-        && await userManager.FindByEmailAsync(adminEmail) == null)
+    if (!string.IsNullOrEmpty(adminEmail) && !string.IsNullOrEmpty(adminPassword))
     {
-        var admin = new ApplicationUser
+        var admin = await userManager.FindByEmailAsync(adminEmail);
+        if (admin == null)
         {
-            UserName = adminEmail,
-            Email = adminEmail,
-            EmailConfirmed = true,
-            City = "Tunis"
-        };
-        var created = await userManager.CreateAsync(admin, adminPassword);
-        if (created.Succeeded)
-            await userManager.AddToRoleAsync(admin, "Admin");
+            admin = new ApplicationUser
+            {
+                UserName = adminEmail,
+                Email = adminEmail,
+                EmailConfirmed = true,
+                City = "Tunis"
+            };
+            var created = await userManager.CreateAsync(admin, adminPassword);
+            if (!created.Succeeded)
+                throw new InvalidOperationException($"Failed to create the configured admin user: {string.Join(", ", created.Errors.Select(error => error.Description))}");
+        }
+
+        if (!await userManager.IsInRoleAsync(admin, "Admin"))
+        {
+            var roleResult = await userManager.AddToRoleAsync(admin, "Admin");
+            if (!roleResult.Succeeded)
+                throw new InvalidOperationException($"Failed to assign the Admin role: {string.Join(", ", roleResult.Errors.Select(error => error.Description))}");
+        }
+    }
+
+    foreach (var u in await userManager.Users.ToListAsync())
+    {
+        if ((await userManager.GetRolesAsync(u)).Count == 0)
+        {
+            var result = await userManager.AddToRoleAsync(u, "Customer");
+            if (!result.Succeeded)
+                throw new InvalidOperationException($"Failed to assign the Customer role: {string.Join(", ", result.Errors.Select(error => error.Description))}");
+        }
     }
 }
 
@@ -104,6 +131,7 @@ app.UseRouting();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
 
 app.MapStaticAssets();
 
